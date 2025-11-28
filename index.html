@@ -1,0 +1,728 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CSE Market Structure Auditor</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Font Awesome (for icons, using CDN as requested via unicode/classes) -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6; /* Cool Gray 100 */
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #94a3b8;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #64748b;
+        }
+
+        /* Chart Container Styling - STRICT ADHERENCE */
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 600px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 300px;
+            max-height: 400px;
+        }
+        @media (min-width: 768px) {
+            .chart-container {
+                height: 350px;
+            }
+        }
+
+        .card-hover:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+        
+        .transition-all-300 {
+            transition: all 0.3s ease-in-out;
+        }
+
+    </style>
+    <!-- Chosen Palette: Tech Blue/Slate Theme 
+         Primary: #1e3a8a (Blue 800) - Stability, Enterprise
+         Accent: #34d399 (Emerald 400) - Success, Green-Field Tech
+         Background: #f3f4f6 (Cool Gray) - Clean, Minimalist
+         Highlight: #fcd34d (Amber 300) - Focus, Warning
+    -->
+
+    <!-- Application Structure Plan: 
+         1. Introduction/Definitions: Quick access reference guide for the 5 market structures (PC, M, D, O, MC).
+         2. Interactive Quiz Interface (Auditor): The core functional view.
+            - Left col (Navigation): Question map (1-20) for quick jumps.
+            - Center (Main Content): The active Question card presenting 5 CSE-themed sub-scenarios. User selects structure via interactive buttons.
+            - Right col (Analytics): Real-time assessment (Radar chart showing conceptual mastery by market type, and overall completion/accuracy Doughnut chart).
+         3. Dynamic Feedback: Instant validation upon "Auditing" a question set, showing correct/incorrect answers.
+         4. Rationale: 
+            - The structure is a proven, high-usability dashboard layout.
+            - Grouping into 5-part questions segments the complex content, preventing fatigue.
+            - Real-time analytics provides personalized, actionable learning insights (e.g., "I confuse Duopoly and Oligopoly in Cloud examples").
+    -->
+    
+    <!-- Visualization & Content Choices:
+         1. Radar Chart (Chart.js): Goal -> Relationship/Self-Assessment. Visualizes the user's accuracy across the 5 market types. Justification: Effective for comparing performance across multiple, related variables.
+         2. Doughnut Chart (Chart.js): Goal -> Inform/Progress. Shows overall completion rate out of 100 total points.
+         3. Interactive Scenario Cards: Goal -> Inform/Test. Text blocks with selection logic. No SVG.
+         4. Textual Explanations: Goal -> Teach. Brief definitions in the collapsible intro panel.
+    -->
+    
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+</head>
+<body class="text-slate-800 antialiased h-screen flex flex-col overflow-hidden">
+
+    <!-- Top Navigation Bar -->
+    <nav class="bg-blue-800 text-white shadow-lg z-20 flex-none h-16">
+        <div class="container mx-auto px-4 h-full flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <i class="fas fa-microchip text-emerald-400 text-2xl"></i>
+                <h1 class="text-xl font-bold tracking-tight">CSE Market <span class="text-emerald-400">Auditor</span></h1>
+            </div>
+            <div class="flex items-center space-x-6">
+                <div class="hidden md:flex space-x-4 text-sm text-blue-300">
+                    <span class="flex items-center"><span class="w-3 h-3 rounded-full bg-slate-500 mr-2"></span>Pending</span>
+                    <span class="flex items-center"><span class="w-3 h-3 rounded-full bg-emerald-500 mr-2"></span>Correct</span>
+                    <span class="flex items-center"><span class="w-3 h-3 rounded-full bg-red-500 mr-2"></span>Incorrect</span>
+                </div>
+                <button onclick="app.resetQuiz()" class="text-sm bg-blue-700 hover:bg-blue-600 px-3 py-1.5 rounded transition-colors">
+                    <i class="fas fa-rotate-right mr-1"></i> Reset
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content Area -->
+    <div class="flex-1 flex overflow-hidden">
+        
+        <!-- Left Sidebar: Navigation Map -->
+        <aside class="w-64 bg-white border-r border-slate-200 hidden md:flex flex-col z-10 shadow-sm">
+            <div class="p-4 border-b border-slate-100 bg-slate-50">
+                <h2 class="font-semibold text-slate-700 mb-1">Audit Progress</h2>
+                <p class="text-xs text-slate-500">Navigate through 20 scenario sets</p>
+            </div>
+            <div class="flex-1 overflow-y-auto p-4 space-y-2" id="question-nav">
+                <!-- Nav items injected by JS -->
+            </div>
+            <div class="p-4 bg-slate-50 border-t border-slate-200 text-xs text-slate-500">
+                <p>Click a scenario set to jump.</p>
+            </div>
+        </aside>
+
+        <!-- Center: Active Quiz Area -->
+        <main class="flex-1 overflow-y-auto bg-slate-100/50 p-4 md:p-8 relative" id="main-scroll">
+            <div class="max-w-4xl mx-auto">
+                
+                <!-- Introduction / Concept Review (Collapsible) -->
+                <div id="intro-panel" class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 mb-6">
+                    <div class="flex justify-between items-start mb-4">
+                        <div>
+                            <h2 class="text-xl font-bold text-slate-800">Key Digital Market Structures</h2>
+                            <p class="text-slate-600 mt-1">Review these core concepts before auditing the CSE scenarios.</p>
+                        </div>
+                        <button onclick="toggleIntro()" class="text-slate-400 hover:text-slate-600">
+                            <i class="fas fa-chevron-up" id="intro-toggle-icon"></i>
+                        </button>
+                    </div>
+                    <div id="intro-content" class="grid grid-cols-1 md:grid-cols-5 gap-4 text-sm transition-all duration-300">
+                        <div class="p-3 bg-blue-50 rounded-lg border border-blue-100">
+                            <strong class="block text-blue-800 mb-1">Perfect Competition (PC)</strong>
+                            <p class="text-blue-600 text-xs">Many identical sellers, homogeneous product, zero economic profit. (e.g., Generic libraries)</p>
+                        </div>
+                        <div class="p-3 bg-purple-50 rounded-lg border border-purple-100">
+                            <strong class="block text-purple-800 mb-1">Monopolistic Comp (MC)</strong>
+                            <p class="text-purple-600 text-xs">Many sellers, differentiated products, competition via branding/features. (e.g., SaaS tools)</p>
+                        </div>
+                        <div class="p-3 bg-orange-50 rounded-lg border border-orange-100">
+                            <strong class="block text-orange-800 mb-1">Oligopoly (O)</strong>
+                            <p class="text-orange-600 text-xs">Few large sellers, high interdependence, strategic pricing. (e.g., Cloud IaaS)</p>
+                        </div>
+                        <div class="p-3 bg-indigo-50 rounded-lg border border-indigo-100">
+                            <strong class="block text-indigo-800 mb-1">Duopoly (D)</strong>
+                            <p class="text-indigo-600 text-xs">Exactly two dominant firms, intense, mutual rivalry. (e.g., Console OS)</p>
+                        </div>
+                        <div class="p-3 bg-red-50 rounded-lg border border-red-100">
+                            <strong class="block text-red-800 mb-1">Monopoly (M)</strong>
+                            <p class="text-red-600 text-xs">Single seller, unique product, high barriers (patent/network effect). (e.g., Critical protocol)</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Scenario Container -->
+                <div id="quiz-container" class="space-y-6">
+                    <!-- Dynamic Question Card -->
+                </div>
+
+                <!-- Navigation Buttons (Mobile/Bottom) -->
+                <div class="flex justify-between mt-8 mb-12">
+                    <button onclick="app.prevQuestion()" class="px-6 py-2 bg-white border border-slate-300 text-slate-700 rounded-lg shadow-sm hover:bg-slate-50 disabled:opacity-50 font-medium">
+                        <i class="fas fa-arrow-left mr-2"></i> Previous
+                    </button>
+                    <button onclick="app.nextQuestion()" class="px-6 py-2 bg-blue-800 text-white rounded-lg shadow-lg hover:bg-blue-700 disabled:opacity-50 font-medium">
+                        Next <i class="fas fa-arrow-right ml-2"></i>
+                    </button>
+                </div>
+            </div>
+        </main>
+
+        <!-- Right Sidebar: Analytics Dashboard -->
+        <aside class="w-80 bg-white border-l border-slate-200 hidden xl:flex flex-col shadow-sm">
+            <div class="p-6 border-b border-slate-100">
+                <h2 class="font-bold text-lg text-slate-800">Performance Analytics</h2>
+                <p class="text-sm text-slate-500 mt-1">Real-time analysis of your digital market understanding.</p>
+            </div>
+            
+            <div class="p-6 overflow-y-auto space-y-8">
+                <!-- Accuracy Radar Chart -->
+                <div>
+                    <h3 class="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-4">Understanding by Type</h3>
+                    <div class="chart-container">
+                        <canvas id="radarChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- Overall Progress Doughnut -->
+                <div>
+                    <h3 class="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-4">Audit Completion</h3>
+                    <div class="chart-container" style="height: 200px;">
+                        <canvas id="progressChart"></canvas>
+                    </div>
+                    <div class="text-center mt-2">
+                        <span id="score-display" class="text-2xl font-bold text-slate-800">0%</span>
+                        <span class="text-sm text-slate-500 block">Accuracy</span>
+                    </div>
+                </div>
+
+                <!-- Legend/Instructions -->
+                <div class="bg-amber-100 p-4 rounded-lg border border-amber-300">
+                    <h4 class="text-amber-800 font-semibold text-sm mb-2"><i class="fas fa-laptop-code mr-2"></i>CSE Focus</h4>
+                    <p class="text-amber-700 text-xs leading-relaxed">
+                        In tech, look for network effects, high switching costs (M/D/O), or low barriers to entry with product differentiation (MC).
+                    </p>
+                </div>
+            </div>
+        </aside>
+    </div>
+
+    <!-- Mobile Navigation Bottom Sheet (Visible only on small screens) -->
+    <div class="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-slate-200 p-4 flex justify-between items-center z-30 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.1)]">
+        <span id="mobile-progress" class="text-sm font-semibold text-slate-700">Scenario 1/20</span>
+        <button onclick="document.querySelector('aside').classList.toggle('hidden'); document.querySelector('aside').classList.toggle('fixed'); document.querySelector('aside').classList.toggle('inset-0');" class="text-slate-500 hover:text-slate-800">
+            <i class="fas fa-bars text-xl"></i>
+        </button>
+    </div>
+
+    <!-- JavaScript Logic -->
+    <script>
+        // --- DATA STORE ---
+        const quizData = [
+            {
+                id: 1,
+                parts: [
+                    { id: 'a', text: "The market for **basic, standardized JavaScript utility libraries** is massive, with thousands of contributors offering very similar, freely available functions, leading to essentially zero price competition.", answer: "PC" },
+                    { id: 'b', text: "The global supply of **high-end consumer Graphics Cards (GPUs)** is controlled by just two major manufacturers who constantly monitor each other's pricing and technical specifications.", answer: "D" },
+                    { id: 'c', text: "The market for **online project management tools (SaaS)** has numerous firms (e.g., Trello, Asana), each attempting to distinguish itself through unique UI/UX, specialized integrations, and pricing tiers.", answer: "MC" },
+                    { id: 'd', text: "A single company has a sole, legally-protected patent on a **quantum computing chipset** vital for all high-speed servers, effectively blocking all entrants.", answer: "M" },
+                    { id: 'e', text: "The market for **Cloud Computing Infrastructure (IaaS)** is dominated by four global players (AWS, Azure, GCP, Alibaba) who engage in strategic pricing and large-scale infrastructure investment.", answer: "O" }
+                ]
+            },
+            {
+                id: 2,
+                parts: [
+                    { id: 'a', text: "A local government grants exclusive rights to a single provider for the **regional fiber-optic backhaul network**, making it the only option for high-speed core connectivity.", answer: "M" },
+                    { id: 'b', text: "The market for **pre-built custom PC systems** has hundreds of local shops, all vying for customers by offering slightly different component bundles, unique cooling designs, and personalized warranty service.", answer: "MC" },
+                    { id: 'c', text: "The development of **standardized networking protocols (e.g., TCP/IP)** sees contributions from countless global entities, and the core technology is universally adopted and interchangeable.", answer: "PC" },
+                    { id: 'd', text: "The market for **major video game console Operating Systems** is effectively split between two dominant platform owners who intensely compete through exclusive titles and subscription services.", answer: "D" },
+                    { id: 'e', text: "The mobile phone market is dominated by a small handful of key smartphone manufacturers (Apple, Samsung, Xiaomi) who strategically manage supply chain and launch cycles.", answer: "O" }
+                ]
+            },
+            {
+                id: 3,
+                parts: [
+                    { id: 'a', text: "The production of **basic, unbranded CAT5 ethernet cables** sees continuous, nearly-identical supply from countless small factories worldwide, making the product homogeneous and highly price-sensitive.", answer: "PC" },
+                    { id: 'b', text: "The commercial market for **critical, proprietary database software** used by 90% of Fortune 500 companies is controlled by a single vendor due to network effects and high switching costs.", answer: "M" },
+                    { id: 'c', text: "The competition for **freelance web development services** is intense, with dozens of agencies offering varied coding languages, delivery formats, and branded quality assurances to attract niche clients.", answer: "MC" },
+                    { id: 'd', text: "The market for **Search Engine Advertising (SEA)** is highly concentrated among three major platforms (Google, Microsoft, Meta) who intensely monitor each other's algorithm updates and ad auction models.", answer: "O" },
+                    { id: 'e', text: "The market for **global mobile operating systems** (Android and iOS) is primarily controlled by two companies globally, who face high entry barriers and track each other's platform updates closely.", answer: "D" }
+                ]
+            },
+            {
+                id: 4,
+                parts: [
+                    { id: 'a', text: "The commercial market for **specialized, proprietary compilers** for a niche programming language is carved up almost exclusively by two giant software firms whose every version update is immediately analyzed and countered by the other.", answer: "D" },
+                    { id: 'b', text: "The market for **local computer repair and technical support services** is fragmented, with hundreds of independent technicians competing based on unique certifications, personalized service, and specific local reviews.", answer: "MC" },
+                    { id: 'c', text: "The local market for **cable television infrastructure and basic service** is served by a single, utility-licensed provider due to the massive cost of laying redundant physical lines.", answer: "M" },
+                    { id: 'd', text: "The trading of **standardized raw silicon wafers** used in chip fabrication, featuring many small buyers and sellers, forces prices to be determined solely by global supply and demand.", answer: "PC" },
+                    { id: 'e', text: "The market for **global enterprise resource planning (ERP) software** is dominated by a handful of global firms (SAP, Oracle) that engage in strategic acquisition and highly complex licensing battles.", answer: "O" }
+                ]
+            },
+            {
+                id: 5,
+                parts: [
+                    { id: 'a', text: "The global market for **high-end, proprietary server CPUs** is controlled by a tiny handful of manufacturers (Intel, AMD) who have heavily interdependent strategic decisions regarding lithography and core count.", answer: "O" },
+                    { id: 'b', text: "The market for **basic, standardized power supply units (PSUs)** is crowded with thousands of vendors offering almost indistinguishable products, resulting in prices driven purely by market forces.", answer: "PC" },
+                    { id: 'c', text: "The market for **unique, niche social media platforms** (e.g., specialized professional networking) is filled with numerous firms, each trying to differentiate their specific community focus and moderation rules to gain a competitive edge.", answer: "MC" },
+                    { id: 'd', text: "The provision of **national domain name registration (.gov, .edu)** is managed by a single, government-appointed entity with an exclusive license.", answer: "M" },
+                    { id: 'e', text: "The market for **virtual reality (VR) headset operating systems** is largely split between two dominant tech giants who are battling for ecosystem control.", answer: "D" }
+                ]
+            },
+            {
+                id: 6,
+                parts: [
+                    { id: 'a', text: "Only two companies worldwide possess the technology and market share to manufacture the most advanced **high-performance FPGAs** (Field-Programmable Gate Arrays), forcing them into a continuous, high-stakes battle of innovation and pricing.", answer: "D" },
+                    { id: 'b', text: "The market for **local IT consulting and managed service providers (MSPs)** is highly diverse, with hundreds of niche providers offering similar cloud migration services but specializing in unique industry verticals or compliance regimes.", answer: "MC" },
+                    { id: 'c', text: "The small, local market for selling **basic web hosting for static HTML sites** sees hundreds of independent resellers whose services are functionally identical and extremely cheap.", answer: "PC" },
+                    { id: 'd', text: "The national market for **telecommunications infrastructure (fiber and wireless)** is controlled by five large regional carriers who must coordinate their spectrum auctions and network expansion plans.", answer: "O" },
+                    { id: 'e', text: "The provision of **exclusive access to a country's only Internet Exchange Point (IXP)** is handled by one organization under an exclusive license, establishing a high infrastructure barrier to entry.", answer: "M" }
+                ]
+            },
+            {
+                id: 7,
+                parts: [
+                    { id: 'a', text: "The global provision of **root domain name server (DNS) management** is handled by a single organization, creating a natural monopoly over a critical resource.", answer: "M" },
+                    { id: 'b', text: "This contrasts sharply with the thousands of independent developers offering identical, general-purpose **microservices for basic data hashing and validation**, with market price (often free) being the primary factor.", answer: "PC" },
+                    { id: 'c', text: "Furthermore, the market for **Customer Relationship Management (CRM) software** features numerous players, each focusing on unique integrations (e.g., sales automation, marketing analytics) and specific industry verticals to differentiate their core functionalities.", answer: "MC" },
+                    { id: 'd', text: "The market for **semiconductor lithography equipment** is dominated by a few large, regional companies that control proprietary processes and must monitor each other's R&D to maintain market share.", answer: "O" },
+                    { id: 'e', text: "The market for **specialized high-performance server power distribution units** is contested primarily by two large electronics firms who jointly supply the vast majority of data center builders.", answer: "D" }
+                ]
+            },
+            {
+                id: 8,
+                parts: [
+                    { id: 'a', text: "In the highly concentrated **personal computer operating system** market (Windows and macOS), just two companies dominate the ecosystem, intensely monitoring each other's UI/UX updates and developer policies.", answer: "D" },
+                    { id: 'b', text: "Separately, the market for individual **photo editing and graphic design software** is filled with vast numbers of vendors offering visually distinct but functionally similar items.", answer: "MC" },
+                    { id: 'c', text: "Simultaneously, the market for simple **bulk commodity memory chips (DRAM)** used in consumer electronics, where every provider offers near-identical specifications, forces competition down to the lowest possible price.", answer: "PC" },
+                    { id: 'd', text: "The market for **mainstream browser engines** (WebKit, Chromium, Gecko) is currently dominated by three major forces, whose rendering standards are mutually dependent.", answer: "O" },
+                    { id: 'e', text: "The provision of **exclusive maintenance and licensing** for a national air traffic control software system is managed by a single, nationally licensed corporation.", answer: "M" }
+                ]
+            },
+            {
+                id: 9,
+                parts: [
+                    { id: 'a', text: "The **licensing of a critical, universal communication codec (e.g., MPEG-LA)** is held entirely by a single entity that collects royalties, creating a single point of sales and control.", answer: "M" },
+                    { id: 'b', text: "This differs from the competitive landscape of independent developers selling low-cost, open-source **UI component frameworks** (like generic buttons and forms), where no single supplier can influence the price.", answer: "PC" },
+                    { id: 'c', text: "Meanwhile, the market for specialized **DevOps consulting services** has many firms, each offering tailored, differentiated automation scripts and premium monitoring reports to justify a slight price markup.", answer: "MC" },
+                    { id: 'd', text: "The market for **specialized, industrial 3D printing software** is contested by only two European manufacturers who possess highly specific proprietary algorithms.", answer: "D" },
+                    { id: 'e', text: "The national market for **digital music streaming services** is dominated by a small, interconnected group of three large subscription services (Spotify, Apple Music, Amazon Music) that collaborate on licensing deals with major labels.", answer: "O" }
+                ]
+            },
+            {
+                id: 10,
+                parts: [
+                    { id: 'a', text: "Only two companies produce the cutting-edge, **advanced server virtualization hypervisors** essential for enterprise data centers, resulting in a market characterized by high barriers to entry and intense rivalry.", answer: "D" },
+                    { id: 'b', text: "In contrast, the market for **educational technology platforms** is diverse, with numerous providers competing on niche features like gamification, custom content creation tools, and specialized parental controls.", answer: "MC" },
+                    { id: 'c', text: "Furthermore, the raw market for selling simple, basic **unconfigured solid-state drives (SSDs)** on a wholesale exchange is crowded with many manufacturers offering identical units at market-driven, low prices.", answer: "PC" },
+                    { id: 'd', text: "The national market for **computer vision chips** used in autonomous vehicles is controlled by five major firms that strategically manage R&D spending to maintain market stability.", answer: "O" },
+                    { id: 'e', text: "The provision of **exclusive access to a country's only government tax filing software platform** is exclusively controlled by one designated company due to high regulatory barriers.", answer: "M" }
+                ]
+            },
+            {
+                id: 11,
+                parts: [
+                    { id: 'a', text: "The development of generic, basic, **open-source logging and monitoring tools** sees thousands of small, independent developers contributing similar modules, making the end product freely available.", answer: "PC" },
+                    { id: 'b', text: "In another space, the market for **Social Media Platforms (Non-Meta/Alphabet)** is dominated by a few major players (TikTok, Twitter/X) who engage in strategic policy changes and non-price competition based on user engagement.", answer: "O" },
+                    { id: 'c', text: "Simultaneously, the provision of **a nation's primary digital identity and authentication service** is exclusively controlled by one government entity that secured a unique legislative mandate.", answer: "M" },
+                    { id: 'd', text: "The market for **mobile app development agencies** is filled with dozens of independent studios and small firms, each attempting to distinguish their portfolio with unique design styles and guaranteed turnaround times.", answer: "MC" },
+                    { id: 'e', text: "The supply of **premium server rack cooling systems** is heavily concentrated among two global engineering giants.", answer: "D" }
+                ]
+            },
+            {
+                id: 12,
+                parts: [
+                    { id: 'a', text: "The market for niche **IoT security firmware and specialized anti-malware tools** is filled with dozens of independent software houses, each attempting to distinguish their product with unique detection algorithms and tailored dashboards.", answer: "MC" },
+                    { id: 'b', text: "Meanwhile, the crucial market for **high-performance gaming laptops** is contested primarily by three global manufacturing giants whose strategic marketing decisions heavily influence the global supply and price.", answer: "O" },
+                    { id: 'c', text: "Separately, the market for selling raw, basic **generic USB hubs** used in standard office setups has numerous small suppliers whose product is completely uniform and low-cost.", answer: "PC" },
+                    { id: 'd', text: "The market for **leading server processor architectures** is dominated by two primary firms (x86 and ARM) in the enterprise segment, who compete intensely on core count and power efficiency.", answer: "D" },
+                    { id: 'e', text: "The market for **exclusive rights to operate a national banking transaction clearing system** is held by a single utility under government sanction.", answer: "M" }
+                ]
+            },
+            {
+                id: 13,
+                parts: [
+                    { id: 'a', text: "In a specific nation, only one ISP is permitted to operate the entire **submarine communication cable landing station** and local connection point, due to a significant, non-replicable infrastructure advantage.", answer: "M" },
+                    { id: 'b', text: "This contrasts with the market for **personalized coding bootcamps and vocational software training**, where numerous small businesses compete by offering highly distinct curricula, custom mentorship packages, and specialized job placement guarantees.", answer: "MC" },
+                    { id: 'c', text: "Finally, the trading of standard, **unbranded memory sticks (DDR4/5)** used for basic computing on a wholesale exchange features many small buyers and sellers, and prices are determined solely by supply and demand.", answer: "PC" },
+                    { id: 'd', text: "The market for **enterprise security firewall appliances** is tightly controlled by four major networking hardware companies who maintain high barriers to entry through specialized hardware integration.", answer: "O" },
+                    { id: 'e', text: "The market for **mobile application distribution platforms** is largely split between two dominant rivals (Apple App Store and Google Play Store).", answer: "D" }
+                ]
+            },
+            {
+                id: 14,
+                parts: [
+                    { id: 'a', text: "The market for developing simple, generic **basic bash scripts** for server maintenance is crowded with many independent developers offering functionally identical scripts for free or near-zero cost.", answer: "PC" },
+                    { id: 'b', text: "Separately, the highly competitive market for **specialized data visualization tools** has many companies attempting to win users through distinct UI/UX features, advanced collaboration tools, or proprietary cloud synchronization.", answer: "MC" },
+                    { id: 'c', text: "Concurrently, the global market for **high-performance server chassis and rack systems** is primarily divided between two massive hardware rivals, whose product launch strategies are mutually dependent.", answer: "D" },
+                    { id: 'd', text: "The national market for **supply of specialized networking routers and switches** is dominated by a few large, interconnected manufacturing firms (Cisco, Juniper, Huawei).", answer: "O" },
+                    { id: 'e', text: "The market for **local government-mandated digital reporting services** is exclusively provided by the municipality's single, designated vendor.", answer: "M" }
+                ]
+            },
+            {
+                id: 15,
+                parts: [
+                    { id: 'a', text: "The market for **premium, dedicated deep-learning server hardware** is dominated by just four international companies who constantly watch each other's pricing and accelerator offerings.", answer: "O" },
+                    { id: 'b', text: "In a different space, the provision of **critical, specialized medical device certification software** is managed by a single regulatory body-approved entity.", answer: "M" },
+                    { id: 'c', text: "Lastly, the market for specialized **UI/UX design consulting** focuses on small, independent agencies, each carving out a niche with unique design methodologies and personalized client attention.", answer: "MC" },
+                    { id: 'd', text: "The market for **basic, standardized plastic computer mouse pads** on an office supply marketplace is highly competitive, with thousands of interchangeable units available.", answer: "PC" },
+                    { id: 'e', text: "The market for **high-end laptop display panel manufacturing** is largely split between two dominant global players.", answer: "D" }
+                ]
+            },
+            {
+                id: 16,
+                parts: [
+                    { id: 'a', text: "The market for independent, low-cost **beginner coding tutorials and certificates** on a popular digital storefront is filled with thousands of developers whose courses are highly substitutable and whose sales depend entirely on the platform's price floor.", answer: "PC" },
+                    { id: 'b', text: "Meanwhile, the complex market for specialized **Healthtech Electronic Health Record (EHR) software** has dozens of firms, each differentiating their product for specific verticals like dentistry or cardiology.", answer: "MC" },
+                    { id: 'c', text: "Separately, the production of essential, standardized **network operating systems (NOS)** used across large-scale enterprise networks is controlled by a small group of major vendors (Cisco, Arista, Juniper).", answer: "O" },
+                    { id: 'd', text: "The operation of a **critical, single country-wide smart grid management system** is managed by a single licensed authority due to high national security barriers.", answer: "M" },
+                    { id: 'e', text: "The market for **major video game engines** (Unreal Engine and Unity) is largely controlled by two global software firms.", answer: "D" }
+                ]
+            },
+            {
+                id: 17,
+                parts: [
+                    { id: 'a', text: "In the global market for **high-speed processor bus standards (e.g., PCIe licensing)**, one organization holds the master patent, creating a crucial technical barrier to entry.", answer: "M" },
+                    { id: 'b', text: "This contrasts with the highly fragmented market for **personal budgeting and finance apps**, where countless apps compete based on unique invoicing features, different investment trackers, and specialized user interfaces.", answer: "MC" },
+                    { id: 'c', text: "Separately, the market for basic, **white-label commodity flash memory cards** sees numerous small distributors selling fundamentally identical hardware components.", answer: "PC" },
+                    { id: 'd', text: "The national market for **satellite internet service providers** is dominated by three large, well-funded companies who monitor each other's launch schedules and service pricing.", answer: "O" },
+                    { id: 'e', text: "The market for **high-end specialized consumer digital camera sensors** is primarily divided between two massive Japanese tech rivals, whose market strategies are mutually dependent.", answer: "D" }
+                ]
+            },
+            {
+                id: 18,
+                parts: [
+                    { id: 'a', text: "The market for **high-end, proprietary server operating systems** (outside of Linux) is heavily concentrated, with only two major, international companies dominating the market, leading to high mutual interdependence in design and policy changes.", answer: "D" },
+                    { id: 'b', text: "Conversely, the market for selling **custom, artisanal developer keyboards** features numerous small artisans, each distinguishing their products through unique switch choices, sculptural case designs, and specialized finishes.", answer: "MC" },
+                    { id: 'c', text: "Finally, the trading of generic, basic **plumbing seals and washers** on a vast online marketplace involves hundreds of sellers offering homogeneous products at highly competitive, market-driven prices. (Keeping for variety/contrast)", answer: "PC" },
+                    { id: 'd', text: "The market for **cybersecurity risk assessment services for Fortune 500 companies** is dominated by a small handful of global consulting firms who maintain high barriers to entry through specialized certifications and capital requirements.", answer: "O" },
+                    { id: 'e', text: "The single provision of **exclusive control over a nation's emergency alert system API** is granted to one firm via government contract.", answer: "M" }
+                ]
+            },
+            {
+                id: 19,
+                parts: [
+                    { id: 'a', text: "The global market for the proprietary software necessary to run a specific type of **legacy financial transaction system** is solely controlled by the system's original developer, who faces no direct competition.", answer: "M" },
+                    { id: 'b', text: "Meanwhile, the market for creating small, open-source **site logistics tracking spreadsheets** is filled with countless developers, with the product being highly interchangeable. (Keeping for variety/contrast)", answer: "PC" },
+                    { id: 'c', text: "Separately, the small-to-medium business (SMB) **inventory management software** market has many firms, each offering slightly different tax features and dedicated customer support to achieve product differentiation.", answer: "MC" },
+                    { id: 'd', text: "The market for **complex AI model training and deployment services** is dominated by a few large, specialized contractors who engage in strategic, non-price bidding.", answer: "O" },
+                    { id: 'e', text: "The market for **large-scale data center UPS (Uninterruptible Power Supply) systems** is split between two global electronics giants.", answer: "D" }
+                ]
+            },
+            {
+                id: 20,
+                parts: [
+                    { id: 'a', text: "Only four global companies manufacture the **advanced chemical-mechanical planarization (CMP) slurries** critical for chip fabrication, leading to high concentration and strategic, coordinated behavior.", answer: "O" },
+                    { id: 'b', text: "Separately, the market for independent **music streaming apps** is saturated, with many services competing via curated playlists, high-resolution audio options, or niche genre focus.", answer: "MC" },
+                    { id: 'c', text: "Finally, the market for selling basic **generic USB-C cables** on a wholesale exchange is highly competitive, with thousands of interchangeable units available, forcing the price to the bare minimum cost of production.", answer: "PC" },
+                    { id: 'd', text: "The market for **heavy duty excavation truck manufacturing** is dominated by two primary, global equipment firms. (Keeping for variety/contrast)", answer: "D" },
+                    { id: 'e', text: "The operation of a **single, indispensable commuter ferry service** in a major port city is handled by one public transit authority. (Keeping for variety/contrast)", answer: "M" }
+                ]
+            }
+        ];
+
+        // --- APP STATE ---
+        const state = {
+            currentQuestionIndex: 0,
+            answers: {}, // Structure: { 1: { a: 'PC', b: null... } }
+            results: {}  // Structure: { 1: { a: true/false... } }
+        };
+
+        const types = ['PC', 'M', 'D', 'O', 'MC'];
+        const typeLabels = {
+            'PC': 'Perfect Competition',
+            'M': 'Monopoly',
+            'D': 'Duopoly',
+            'O': 'Oligopoly',
+            'MC': 'Monopolistic Comp'
+        };
+        const typeColors = {
+            'PC': 'bg-blue-100 text-blue-800 border-blue-200',
+            'M': 'bg-red-100 text-red-800 border-red-200',
+            'D': 'bg-indigo-100 text-indigo-800 border-indigo-200',
+            'O': 'bg-orange-100 text-orange-800 border-orange-200',
+            'MC': 'bg-purple-100 text-purple-800 border-purple-200'
+        };
+
+        // --- CHART INSTANCES ---
+        let radarChartInstance = null;
+        let progressChartInstance = null;
+
+        // --- APP CONTROLLER ---
+        const app = {
+            init: () => {
+                app.renderNav();
+                app.renderQuestion();
+                app.initCharts();
+            },
+
+            renderNav: () => {
+                const nav = document.getElementById('question-nav');
+                nav.innerHTML = quizData.map((q, idx) => {
+                    const statusClass = state.results[q.id] 
+                        ? (Object.values(state.results[q.id]).every(v => v) ? 'bg-emerald-100 border-emerald-300' : 'bg-red-50 border-red-200')
+                        : (state.currentQuestionIndex === idx ? 'bg-amber-50 border-amber-300 ring-1 ring-amber-300' : 'bg-white border-slate-200 hover:bg-slate-50');
+                    
+                    return `
+                        <button onclick="app.jumpTo(${idx})" class="w-full text-left p-3 rounded-lg border text-sm font-medium transition-all ${statusClass} flex justify-between items-center group">
+                            <span>Scenario Set ${q.id}</span>
+                            ${state.results[q.id] 
+                                ? (Object.values(state.results[q.id]).every(v => v) ? '<i class="fas fa-check text-emerald-500"></i>' : '<i class="fas fa-triangle-exclamation text-red-400"></i>') 
+                                : '<i class="fas fa-chevron-right opacity-0 group-hover:opacity-100 text-slate-400"></i>'}
+                        </button>
+                    `;
+                }).join('');
+                document.getElementById('mobile-progress').innerText = `Scenario ${state.currentQuestionIndex + 1} of ${quizData.length}`;
+            },
+
+            jumpTo: (idx) => {
+                state.currentQuestionIndex = idx;
+                app.renderQuestion();
+                app.renderNav();
+                document.getElementById('main-scroll').scrollTop = 0;
+            },
+
+            nextQuestion: () => {
+                if (state.currentQuestionIndex < quizData.length - 1) {
+                    app.jumpTo(state.currentQuestionIndex + 1);
+                }
+            },
+
+            prevQuestion: () => {
+                if (state.currentQuestionIndex > 0) {
+                    app.jumpTo(state.currentQuestionIndex - 1);
+                }
+            },
+
+            renderQuestion: () => {
+                const q = quizData[state.currentQuestionIndex];
+                const container = document.getElementById('quiz-container');
+                const isChecked = !!state.results[q.id];
+
+                const partsHtml = q.parts.map(part => {
+                    const currentAnswer = state.answers[q.id]?.[part.id];
+                    let feedbackClass = '';
+                    let feedbackIcon = '';
+                    
+                    if (isChecked) {
+                        const isCorrect = currentAnswer === part.answer;
+                        feedbackClass = isCorrect ? 'border-emerald-500 bg-emerald-50' : 'border-red-500 bg-red-50';
+                        feedbackIcon = isCorrect 
+                            ? `<span class="text-emerald-600 font-bold ml-2"><i class="fas fa-check"></i> Correct</span>` 
+                            : `<span class="text-red-600 font-bold ml-2"><i class="fas fa-xmark"></i> Correct: ${part.answer}</span>`;
+                    }
+
+                    return `
+                        <div class="bg-white p-5 rounded-lg border-2 ${isChecked ? feedbackClass : 'border-slate-200 hover:border-blue-300'} transition-all-300 shadow-sm relative group">
+                            <div class="flex flex-col md:flex-row gap-4 justify-between items-start md:items-center">
+                                <div class="flex-1">
+                                    <span class="inline-block px-2 py-1 text-xs font-bold text-slate-500 bg-slate-100 rounded mb-2">Scenario (${part.id})</span>
+                                    <p class="text-slate-700 leading-relaxed text-sm md:text-base">${part.text.replace(/\*\*(.*?)\*\*/g, '<strong class="text-blue-800 bg-emerald-50 px-1 rounded">$1</strong>')}</p>
+                                </div>
+                                <div class="w-full md:w-auto flex-none">
+                                    <div class="grid grid-cols-5 gap-1 md:flex md:gap-2">
+                                        ${types.map(t => `
+                                            <button 
+                                                onclick="app.selectAnswer('${q.id}', '${part.id}', '${t}')"
+                                                class="px-2 py-2 md:px-3 md:py-2 text-xs font-bold rounded border transition-colors
+                                                ${currentAnswer === t 
+                                                    ? 'bg-blue-800 text-white border-blue-800 ring-2 ring-offset-1 ring-blue-400' 
+                                                    : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-50'}
+                                                ${isChecked ? 'opacity-50 cursor-not-allowed' : ''}"
+                                                ${isChecked ? 'disabled' : ''}
+                                                title="${typeLabels[t]}"
+                                            >
+                                                ${t}
+                                            </button>
+                                        `).join('')}
+                                    </div>
+                                    ${isChecked ? `<div class="mt-2 text-right text-sm">${feedbackIcon}</div>` : ''}
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+
+                container.innerHTML = `
+                    <div class="mb-4 flex justify-between items-end">
+                        <div>
+                            <h2 class="text-2xl font-bold text-slate-800">Digital Scenario Set #${q.id}</h2>
+                            <p class="text-slate-500">Identify the market structure for each sub-scenario.</p>
+                        </div>
+                        ${!isChecked 
+                            ? `<button onclick="app.checkAnswers(${q.id})" class="bg-emerald-500 hover:bg-emerald-600 text-white px-6 py-2 rounded-lg font-bold shadow-md transition-transform active:scale-95 flex items-center"><i class="fas fa-clipboard-check mr-2"></i> Audit Scenarios</button>` 
+                            : `<div class="px-4 py-2 bg-slate-100 text-slate-600 rounded-lg font-medium"><i class="fas fa-lock mr-2"></i>Audited</div>`
+                        }
+                    </div>
+                    <div class="space-y-4">
+                        ${partsHtml}
+                    </div>
+                `;
+            },
+
+            selectAnswer: (qId, partId, value) => {
+                if (!state.answers[qId]) state.answers[qId] = {};
+                state.answers[qId][partId] = value;
+                app.renderQuestion(); 
+            },
+
+            checkAnswers: (qId) => {
+                const q = quizData.find(x => x.id === qId);
+                const userAns = state.answers[qId] || {};
+                
+                if (Object.keys(userAns).length < 5) {
+                    alert("Please classify all 5 scenarios before auditing.");
+                    return;
+                }
+
+                state.results[qId] = {};
+                q.parts.forEach(part => {
+                    state.results[qId][part.id] = (userAns[part.id] === part.answer);
+                });
+
+                app.renderQuestion();
+                app.renderNav();
+                app.updateStats();
+            },
+
+            updateStats: () => {
+                let totalCorrect = 0;
+                let totalAttempted = 0;
+                let typeStats = { 'PC': {c:0, t:0}, 'M': {c:0, t:0}, 'D': {c:0, t:0}, 'O': {c:0, t:0}, 'MC': {c:0, t:0} };
+
+                quizData.forEach(q => {
+                    if (state.results[q.id]) {
+                        q.parts.forEach(part => {
+                            totalAttempted++;
+                            typeStats[part.answer].t++;
+                            if (state.results[q.id][part.id]) {
+                                totalCorrect++;
+                                typeStats[part.answer].c++;
+                            }
+                        });
+                    }
+                });
+
+                const totalPossible = quizData.length * 5;
+                const percentage = totalAttempted > 0 ? Math.round((totalCorrect / totalAttempted) * 100) : 0;
+                document.getElementById('score-display').innerText = `${percentage}%`;
+
+                if (radarChartInstance && progressChartInstance) {
+                    // Update Radar
+                    radarChartInstance.data.datasets[0].data = types.map(t => {
+                        return typeStats[t].t > 0 ? Math.round((typeStats[t].c / typeStats[t].t) * 100) : 0;
+                    });
+                    radarChartInstance.update();
+
+                    // Update Doughnut (Completion)
+                    progressChartInstance.data.datasets[0].data = [totalAttempted, totalPossible - totalAttempted];
+                    progressChartInstance.update();
+                }
+            },
+
+            initCharts: () => {
+                // Radar Chart
+                const radarCtx = document.getElementById('radarChart').getContext('2d');
+                radarChartInstance = new Chart(radarCtx, {
+                    type: 'radar',
+                    data: {
+                        labels: ['Perf. Comp', 'Monopoly', 'Duopoly', 'Oligopoly', 'Mono. Comp'],
+                        datasets: [{
+                            label: 'Accuracy %',
+                            data: [0, 0, 0, 0, 0],
+                            backgroundColor: 'rgba(52, 211, 153, 0.2)', // Emerald
+                            borderColor: 'rgba(52, 211, 153, 1)',
+                            borderWidth: 2,
+                            pointBackgroundColor: '#fff',
+                            pointBorderColor: '#059669'
+                        }]
+                    },
+                    options: {
+                        maintainAspectRatio: false,
+                        scales: {
+                            r: {
+                                beginAtZero: true,
+                                max: 100,
+                                ticks: { display: false },
+                                grid: { color: 'rgba(0,0,0,0.05)' }
+                            }
+                        },
+                        plugins: {
+                            legend: { display: false }
+                        }
+                    }
+                });
+
+                // Progress Chart
+                const progCtx = document.getElementById('progressChart').getContext('2d');
+                progressChartInstance = new Chart(progCtx, {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['Attempted', 'Remaining'],
+                        datasets: [{
+                            data: [0, quizData.length * 5],
+                            backgroundColor: ['#1e3a8a', '#e2e8f0'], // Blue 800 vs Slate 200
+                            borderWidth: 0,
+                            cutout: '75%'
+                        }]
+                    },
+                    options: {
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: { enabled: false }
+                        }
+                    }
+                });
+            },
+
+            resetQuiz: () => {
+                if(confirm("Reset all progress?")) {
+                    state.currentQuestionIndex = 0;
+                    state.answers = {};
+                    state.results = {};
+                    app.init();
+                    app.updateStats();
+                }
+            }
+        };
+
+        // Helper for intro toggle
+        function toggleIntro() {
+            const content = document.getElementById('intro-content');
+            const icon = document.getElementById('intro-toggle-icon');
+            if (content.classList.contains('hidden')) {
+                content.classList.remove('hidden');
+                icon.classList.remove('fa-chevron-down');
+                icon.classList.add('fa-chevron-up');
+            } else {
+                content.classList.add('hidden');
+                icon.classList.remove('fa-chevron-up');
+                icon.classList.add('fa-chevron-down');
+            }
+        }
+
+        // Init App
+        window.addEventListener('DOMContentLoaded', () => {
+            app.init();
+        });
+
+    </script>
+</body>
+</html>
